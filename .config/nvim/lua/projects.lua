@@ -305,25 +305,9 @@ local function save_tab_session(root, tab)
 	if not r or not root then
 		return
 	end
-	local relist = {}
-	local ok, scope = pcall(require, "scope.core")
-	if ok then
-		-- Do *not* revalidate first: nvim stops firing TabEnter/TabLeave once
-		-- VimLeavePre is running, so on exit `scope.cache` is the only record of
-		-- what each tab held -- and the listed set is just the last tab visited.
-		for _, buf in ipairs(scope.cache[tab] or {}) do
-			if vim.api.nvim_buf_is_valid(buf) and not vim.bo[buf].buflisted then
-				relist[#relist + 1] = buf
-				vim.bo[buf].buflisted = true
-			end
-		end
-	end
-	pcall(r.save_tab, M.project_name(root), { attach = false, notify = false })
-	for _, buf in ipairs(relist) do
-		if vim.api.nvim_buf_is_valid(buf) then
-			vim.bo[buf].buflisted = false
-		end
-	end
+	require("scope_session").with_tab_buffers_listed(tab, function()
+		r.save_tab(M.project_name(root), { attach = false, notify = false })
+	end)
 end
 
 --- Is there anything worth saving? (persistence.nvim's `need = 1`)
@@ -480,17 +464,7 @@ function M.close()
 	if not all_saved(listed) then
 		return
 	end
-	local elsewhere = {}
-	local ok, scope = pcall(require, "scope.core")
-	if ok then
-		for other, bufs in pairs(scope.cache) do
-			if other ~= tab then
-				for _, buf in ipairs(bufs) do
-					elsewhere[buf] = true
-				end
-			end
-		end
-	end
+	local elsewhere = require("scope_session").buffers_in_other_tabs(tab)
 	local doomed = vim.tbl_filter(function(buf)
 		return not elsewhere[buf]
 	end, listed)

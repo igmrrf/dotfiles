@@ -199,7 +199,7 @@ local B = {
 	{ "V", "n", "builtin", "Start visual linewise mode" },
 	{ "<C-v>", "n", "builtin", "Start visual block mode" },
 	{ "y", "x", "builtin", "Yank selected text" },
-	{ "d", "x", "builtin", "Delete selected text (cuts to unnamed register)", "only normal d/x/dd were blackholed" },
+	{ "d", "x", "builtin", "Delete selected text", "-> displaced by custom blackhole \"_d" },
 	{ "x", "x", "builtin", "Delete selected character(s)" },
 	{ "c", "x", "builtin", "Change selected text" },
 	{ ">", "x", "builtin", "Indent selection", "-> displaced by custom >gv keeps selection" },
@@ -554,7 +554,7 @@ local P = {
 	{ "<leader>yc", "n", "plugin:snacks", "Terminal: claude CLI" },
 	{ "<leader>yd", "n", "plugin:snacks", "Terminal: lazydocker" },
 	{ "<leader>yg", "n", "plugin:snacks", "Terminal: agy (Gemini CLI)" },
-	{ "<leader>yG", "n", "plugin:snacks", "Terminal: agy --resume (Gemini CLI resume)" },
+	{ "<leader>ygx", "n", "plugin:snacks", "Terminal: agy --dangerously-skip-permissions (Gemini CLI)" },
 	{ "<leader>ym", "n", "plugin:vi-mongo", "Open vi-mongo (MongoDB TUI)" },
 	{ "<leader>yp", "n", "plugin:snacks", "Terminal: spotify_player" },
 	{ "<leader>yt", "n", "plugin:snacks", "Terminal: taskui (Taskwarrior TUI)" },
@@ -567,10 +567,10 @@ local P = {
 	{ "r", "n", "plugin:snacks-dashboard", "Dashboard: recent files", "dashboard buffer only" },
 	{ "s", "n", "plugin:snacks-dashboard", "Dashboard: restore session (resession)", "dashboard buffer only" },
 	{ "u", "n", "plugin:snacks-dashboard", "Dashboard: update plugins (:Pack sync)", "dashboard buffer only" },
-	{ "p", "n", "plugin:snacks-dashboard", "Dashboard: open Pack manager", "dashboard buffer only" },
+	{ "p", "n", "plugin:snacks-dashboard", "Dashboard: projects (clean switch)", "dashboard buffer only" },
 
-	-- snacks.nvim — netrw enhancement (buffer-local)
-	{ "R", "n", "custom", "Netrw: rename/move entry under cursor (with LSP-aware rename)", "netrw buffers only; defined inside snacks config" },
+	-- netrw enhancement (buffer-local)
+	{ "R", "n", "custom", "Netrw: rename/move entry under cursor (with LSP-aware rename)", "netrw buffers only; defined in autocmds.lua" },
 
 	-- snacks.nvim — LSP code actions
 	{ "<leader>ca", "nx", "plugin:snacks", "Code action", "rust buffers: rustaceanvim version wins; native twin gra exists" },

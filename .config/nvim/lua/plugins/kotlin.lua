@@ -35,13 +35,7 @@ return {
 	init = function()
 		-- Toolchain bootstrap command to install Kotlin, JDK, and Gradle on macOS via Homebrew.
 		vim.api.nvim_create_user_command("KotlinBootstrap", function()
-			local script = table.concat({
-				"set -e",
-				'echo "== Kotlin toolchain bootstrap =="',
-				"if ! command -v brew >/dev/null 2>&1; then",
-				'  echo "ERROR: Homebrew not found. Install it first: https://brew.sh"',
-				"  exit 1",
-				"fi",
+			require("utils").brew_bootstrap("Kotlin toolchain bootstrap", {
 				'echo "-- installing OpenJDK 21, Kotlin, Gradle, and Ktlint via Homebrew"',
 				"brew install openjdk@21 kotlin gradle ktlint",
 				"echo",
@@ -50,12 +44,7 @@ return {
 				'echo "  set -gx JAVA_HOME $(brew --prefix openjdk@21)/libexec/openjdk.jdk/Contents/Home"',
 				"echo",
 				'echo "Done! kotlin-lsp and ktlint are managed via :Mason."',
-			}, "\n")
-
-			vim.cmd("botright 18split | enew")
-			vim.bo.bufhidden = "wipe"
-			vim.fn.jobstart({ "sh", "-lc", script }, { term = true })
-			vim.cmd("startinsert")
+			})
 		end, { desc = "Bootstrap Kotlin toolchain (JDK, kotlin, gradle, ktlint) via brew" })
 
 		-- Buffer-local keymaps and commands for Kotlin projects

@@ -1,3 +1,42 @@
+local function patch_profiler_loc()
+	-- Patch snacks profiler to handle Neovim 0.12+ internal runtime pathing (missing .lua extension & missing files)
+	local ok_loc, loc = pcall(require, "snacks.profiler.loc")
+	if not (ok_loc and loc and loc.ts_locs) then
+		return
+	end
+	local orig_ts_locs = loc.ts_locs
+	loc.ts_locs = function(file)
+		if type(file) ~= "string" or file == "" then
+			return {}
+		end
+		if vim.fn.filereadable(file) ~= 1 then
+			if vim.fn.filereadable(file .. ".lua") == 1 then
+				file = file .. ".lua"
+			else
+				return {}
+			end
+		end
+		local ok_run, res = pcall(orig_ts_locs, file)
+		return (ok_run and res) or {}
+	end
+end
+
+local function setup_debug_globals(Snacks)
+	_G.dd = function(...)
+		Snacks.debug.inspect(...)
+	end
+	_G.bt = function()
+		Snacks.debug.backtrace()
+	end
+	if vim.fn.has("nvim-0.11") == 1 then
+		vim._print = function(_, ...)
+			_G.dd(...)
+		end
+	else
+		vim.print = _G.dd
+	end
+end
+
 local function toggleSnacksTerminal()
 	local Snacks = require("snacks")
 	local terminal_closed = false
@@ -112,21 +151,7 @@ return {
 		{ "<C-;>", function() require("snacks").picker.spelling() end, desc = "Spelling Suggestions" },
 		{ "<leader>uC", function() require("snacks").picker.colorschemes() end, desc = "Colorschemes" },
 
-		-- LSP
-		{ "<leader>ca", vim.lsp.buf.code_action, desc = "Code Action", mode = { "n", "x" } },
-		{
-			"<leader>co",
-			function()
-				vim.lsp.buf.code_action({
-					apply = true,
-					context = {
-						only = { "source.organizeImports" },
-						diagnostics = {},
-					},
-				})
-			end,
-			desc = "Organize Imports",
-		},
+		-- LSP (Snacks pickers)
 		{ "gai", function() require("snacks").picker.lsp_incoming_calls() end, desc = "C[a]lls Incoming" },
 		{ "gao", function() require("snacks").picker.lsp_outgoing_calls() end, desc = "C[a]lls Outgoing" },
 		{ "<leader>ss", function() require("snacks").picker.lsp_symbols() end, desc = "LSP Symbols" },
@@ -266,65 +291,30 @@ return {
 	},
 	config = function(_, opts)
 		local Snacks = require("snacks")
+		local utils = require("utils")
 		Snacks.setup(opts)
 
-		-- Patch snacks profiler to handle Neovim 0.12+ internal runtime pathing (missing .lua extension & missing files)
-		local ok_loc, loc = pcall(require, "snacks.profiler.loc")
-		if ok_loc and loc and loc.ts_locs then
-			local orig_ts_locs = loc.ts_locs
-			loc.ts_locs = function(file)
-				if type(file) ~= "string" or file == "" then
-					return {}
-				end
-				if vim.fn.filereadable(file) ~= 1 then
-					if vim.fn.filereadable(file .. ".lua") == 1 then
-						file = file .. ".lua"
-					else
-						return {}
-					end
-				end
-				local ok_run, res = pcall(orig_ts_locs, file)
-				if ok_run and res then
-					return res
-				end
-				return {}
-			end
-		end
-
-		-- Globals for debugging
-		_G.dd = function(...)
-			Snacks.debug.inspect(...)
-		end
-		_G.bt = function()
-			Snacks.debug.backtrace()
-		end
-
-		if vim.fn.has("nvim-0.11") == 1 then
-			vim._print = function(_, ...)
-				dd(...)
-			end
-		else
-			vim.print = _G.dd
-		end
+		patch_profiler_loc()
+		setup_debug_globals(Snacks)
 
 		-- Custom toggles
 		Snacks.toggle({
 			name = "Global Autoformat",
 			get = function()
-				return not vim.g.disable_autoformat
+				return utils.is_autoformat_enabled()
 			end,
 			set = function(state)
-				vim.g.disable_autoformat = not state
+				utils.set_autoformat(state)
 			end,
 		}):map("<leader>uF")
 
 		Snacks.toggle({
 			name = "Buffer Autoformat",
 			get = function()
-				return not vim.b.disable_autoformat
+				return utils.is_autoformat_enabled(0)
 			end,
 			set = function(state)
-				vim.b.disable_autoformat = not state
+				utils.set_autoformat(state, 0)
 			end,
 		}):map("<leader>uf")
 
@@ -370,28 +360,6 @@ return {
 				else
 					vim.opt.autocomplete = false
 				end
-			end,
-		})
-
-		vim.api.nvim_create_autocmd({ "FileType" }, {
-			pattern = { "netrw" },
-			group = vim.api.nvim_create_augroup("NetrwOnRename", { clear = true }),
-			callback = function()
-				vim.keymap.set("n", "R", function()
-					local original_file_path = vim.b.netrw_curdir .. "/" .. vim.fn["netrw#Call"]("NetrwGetWord")
-					vim.ui.input({ prompt = "Move/rename to:", default = original_file_path }, function(target_file_path)
-						if target_file_path and target_file_path ~= "" then
-							local file_exists = vim.uv.fs_access(target_file_path, "W")
-							if not file_exists then
-								vim.uv.fs_rename(original_file_path, target_file_path)
-								Snacks.rename.on_rename_file(original_file_path, target_file_path)
-							else
-								vim.notify("File '" .. target_file_path .. "' already exists! Skipping...", vim.log.levels.ERROR)
-							end
-							vim.cmd(":Ex " .. vim.b.netrw_curdir)
-						end
-					end)
-				end, { remap = true, buffer = true })
 			end,
 		})
 	end,

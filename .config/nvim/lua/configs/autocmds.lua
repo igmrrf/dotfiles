@@ -202,3 +202,63 @@ vim.api.nvim_create_autocmd({ "RecordingEnter", "RecordingLeave" }, {
 		end
 	end,
 })
+
+-- Terminal Navigation
+vim.api.nvim_create_autocmd("TermOpen", {
+	group = augroup("_term_nav"),
+	callback = function(event)
+		local opts = { buffer = event.buf, silent = true }
+		local function move_terminal(cmd)
+			return function()
+				local buf = vim.api.nvim_get_current_buf()
+				local win = vim.api.nvim_get_current_win()
+				if vim.api.nvim_win_get_config(win).relative ~= "" then
+					vim.api.nvim_win_close(win, false)
+				end
+				vim.cmd(cmd)
+				vim.api.nvim_win_set_buf(0, buf)
+			end
+		end
+
+		-- stylua: ignore
+		vim.keymap.set({ "n" }, "<C-,>", move_terminal("split"), vim.tbl_extend("force", opts, { desc = "Move terminal to horizontal split" }))
+		vim.keymap.set(
+			{ "t", "n" },
+			"<C-.>",
+			move_terminal("vsplit"),
+			vim.tbl_extend("force", opts, { desc = "Move terminal to vertical split" })
+		)
+		vim.keymap.set(
+			{ "t", "n" },
+			"<C-t>",
+			move_terminal("tabnew"),
+			vim.tbl_extend("force", opts, { desc = "Move terminal to new tab" })
+		)
+	end,
+})
+
+-- LSP-aware rename in netrw buffers
+vim.api.nvim_create_autocmd("FileType", {
+	pattern = { "netrw" },
+	group = vim.api.nvim_create_augroup("NetrwOnRename", { clear = true }),
+	callback = function()
+		vim.keymap.set("n", "R", function()
+			local original_file_path = vim.b.netrw_curdir .. "/" .. vim.fn["netrw#Call"]("NetrwGetWord")
+			vim.ui.input({ prompt = "Move/rename to:", default = original_file_path }, function(target_file_path)
+				if target_file_path and target_file_path ~= "" then
+					local file_exists = vim.uv.fs_access(target_file_path, "W")
+					if not file_exists then
+						vim.uv.fs_rename(original_file_path, target_file_path)
+						local ok, snacks = pcall(require, "snacks")
+						if ok and snacks.rename then
+							snacks.rename.on_rename_file(original_file_path, target_file_path)
+						end
+					else
+						vim.notify("File '" .. target_file_path .. "' already exists! Skipping...", vim.log.levels.ERROR)
+					end
+					vim.cmd(":Ex " .. vim.b.netrw_curdir)
+				end
+			end)
+		end, { remap = true, buffer = true })
+	end,
+})

@@ -1,7 +1,18 @@
 local opt = vim.opt
 
-vim.o.winborder = "rounded"
--- stylua: ignore
+-- Netrw & UI2
+vim.g.netrw_liststyle = 3
+vim.g.netrw_banner = 0 -- help banner (0-1)
+vim.g.netrw_altv = 1 -- vertical split (0-left, 1-right)
+vim.val = vim.val or {}
+
+require("vim._core.ui2").enable()
+
+vim.filetype.add({
+	extension = {
+		kbd = "lisp",
+	},
+})
 
 opt.winborder = "rounded" -- set popup windows border
 opt.laststatus = 3
@@ -56,7 +67,7 @@ opt.writebackup = false
 opt.swapfile = false
 opt.undofile = true
 opt.confirm = true -- confirm to save changes before existing buffer
-opt.shortmess:append("WcI")
+opt.shortmess:append("sIWc")
 opt.report = 9999
 opt.autoread = true
 

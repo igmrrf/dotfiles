@@ -1,3 +1,12 @@
+local function close_buf(bufnr)
+	local ok, snacks = pcall(require, "snacks")
+	if ok and snacks.bufdelete then
+		snacks.bufdelete(bufnr)
+	else
+		vim.cmd("bdelete! " .. bufnr)
+	end
+end
+
 return {
 	"akinsho/bufferline.nvim",
 	event = "BufReadPre",
@@ -19,22 +28,8 @@ return {
 			always_show_bufferline = true,
 			show_buffer_close_icons = false,
 			show_close_icon = false,
-			close_command = function(bufnr)
-				local ok, snacks = pcall(require, "snacks")
-				if ok and snacks.bufdelete then
-					snacks.bufdelete(bufnr)
-				else
-					vim.cmd("bdelete! " .. bufnr)
-				end
-			end,
-			right_mouse_command = function(bufnr)
-				local ok, snacks = pcall(require, "snacks")
-				if ok and snacks.bufdelete then
-					snacks.bufdelete(bufnr)
-				else
-					vim.cmd("bdelete! " .. bufnr)
-				end
-			end,
+			close_command = close_buf,
+			right_mouse_command = close_buf,
 			hover = {
 				enabled = true,
 				delay = 150,

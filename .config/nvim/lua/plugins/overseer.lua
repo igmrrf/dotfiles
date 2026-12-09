@@ -76,6 +76,28 @@ return {
 			end
 		end
 
+		local function is_overseer_output_buf(buf)
+			local buftype = vim.bo[buf].buftype
+			local filetype = vim.bo[buf].filetype
+			local bufname = vim.api.nvim_buf_get_name(buf)
+			return (buftype == "terminal" and bufname:find("overseer") ~= nil) or filetype == "OverseerOutput"
+		end
+
+		local function attach_output_buf(win, buf, reset_cursor)
+			if not vim.api.nvim_win_is_valid(win) then
+				return
+			end
+			local overseer_util = require("overseer.util")
+			vim.api.nvim_win_set_buf(win, buf)
+			disable_numbers(win)
+			overseer_util.set_term_window_opts(win)
+			if reset_cursor then
+				pcall(vim.api.nvim_win_set_cursor, win, { 1, 0 })
+			end
+			overseer_util.scroll_to_end(win)
+			disable_numbers(win)
+		end
+
 		-- Prevent duplicate splits on task restarts / file save watch triggers by reusing existing windows
 		local Task = require("overseer.task")
 		local orig_open_output = Task.open_output
@@ -96,15 +118,8 @@ return {
 			-- 2. If an Overseer output window is already open in the current tabpage, swap its buffer
 			for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 				local winbuf = vim.api.nvim_win_get_buf(win)
-				local buftype = vim.bo[winbuf].buftype
-				local filetype = vim.bo[winbuf].filetype
-				local bufname = vim.api.nvim_buf_get_name(winbuf)
-				if (buftype == "terminal" and bufname:find("overseer")) or filetype == "OverseerOutput" then
-					vim.api.nvim_win_set_buf(win, bufnr)
-					disable_numbers(win)
-					require("overseer.util").set_term_window_opts(win)
-					require("overseer.util").scroll_to_end(win)
-					disable_numbers(win)
+				if is_overseer_output_buf(winbuf) then
+					attach_output_buf(win, bufnr, false)
 					return win
 				end
 			end
@@ -202,22 +217,8 @@ return {
 				vim.schedule(function()
 					for _, win in ipairs(vim.api.nvim_tabpage_list_wins(0)) do
 						local winbuf = vim.api.nvim_win_get_buf(win)
-						local buftype = vim.bo[winbuf].buftype
-						local filetype = vim.bo[winbuf].filetype
-						local bufname = vim.api.nvim_buf_get_name(winbuf)
-						if
-							filetype == "OverseerOutput"
-							or (buftype == "terminal" and bufname:find("overseer"))
-							or winbuf == buf
-						then
-							if vim.api.nvim_win_is_valid(win) then
-								vim.api.nvim_win_set_buf(win, buf)
-								disable_numbers(win)
-								require("overseer.util").set_term_window_opts(win)
-								pcall(vim.api.nvim_win_set_cursor, win, { 1, 0 })
-								require("overseer.util").scroll_to_end(win)
-								disable_numbers(win)
-							end
+						if winbuf == buf or is_overseer_output_buf(winbuf) then
+							attach_output_buf(win, buf, true)
 						end
 					end
 				end)

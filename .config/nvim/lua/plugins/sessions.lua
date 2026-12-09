@@ -58,61 +58,12 @@ return {
 		end,
 	},
 	config = function(_, opts)
-		require("resession").setup(opts)
+		local resession = require("resession")
+		local scope_session = require("scope_session")
+		resession.setup(opts)
 
-		local function patch_scope_extension()
-			local ok, ext = pcall(require, "resession.extensions.scope")
-			if not ok or ext._tab_ordered then
-				return
-			end
-			local core = require("scope.core")
-			local utils = require("scope.utils")
-			ext._tab_ordered = true
-			-- resession aliases `on_load` over `on_post_load` when it first
-			-- resolves the extension, which would put the broken half back
-			ext.on_load = nil
-
-			ext.on_save = function()
-				core.revalidate() -- refresh the current tab, which is only cached on TabLeave
-				local cache = {}
-				for i, tab in ipairs(vim.api.nvim_list_tabpages()) do
-					cache[i] = utils.get_buffer_names(core.cache[tab] or {})
-				end
-				return { state = vim.json.encode({ cache = cache }) }
-			end
-
-			ext.on_post_load = function(data)
-				local state = vim.json.decode(data.state)
-				-- resolve against the buffers resession just restored; `badd`-ing the
-				-- missing ones (what scope.nvim does) breaks on paths with spaces
-				local by_name = {}
-				for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-					by_name[vim.api.nvim_buf_get_name(buf)] = buf
-					vim.bo[buf].buflisted = false
-				end
-				core.cache = {}
-				for i, tab in ipairs(vim.api.nvim_list_tabpages()) do
-					local bufs = {}
-					for _, name in ipairs(state.cache[i] or {}) do
-						if by_name[name] then
-							bufs[#bufs + 1] = by_name[name]
-						end
-					end
-					core.cache[tab] = bufs
-				end
-				core.last_tab = vim.api.nvim_get_current_tabpage()
-				core.on_tab_enter() -- list the buffers belonging to the tab we landed on
-			end
-		end
-
-		-- scope.nvim's own resession extension keys its tab -> buffer map by
-		-- tabpage *handle*, serialises it through `pairs` into a plain array and
-		-- reads it back as handles 1..N. Handles go sparse the moment a tab is
-		-- closed ({1, 2, 4}), and after resession's `:tabonly` they do not start
-		-- at 1 at all -- so a mid-session restore hands each tab another tab's
-		-- buffers, and the tab you land on gets none. Key by tab *order* instead.
-		-- Patched from a hook: scope.nvim is not on the runtimepath yet here.
-		require("resession").add_hook("pre_save", patch_scope_extension)
-		require("resession").add_hook("pre_load", patch_scope_extension)
+		-- Patched from hooks: scope.nvim is not on the runtimepath yet here.
+		resession.add_hook("pre_save", scope_session.patch_resession_extension)
+		resession.add_hook("pre_load", scope_session.patch_resession_extension)
 	end,
 }

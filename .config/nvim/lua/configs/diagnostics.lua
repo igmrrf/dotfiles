@@ -26,7 +26,7 @@ vim.diagnostic.config({
 
 
 -- Add float to diagnostic
-local gotod = function(next, severity)
+local goto_diagnostic = function(next, severity)
 	local get = next and vim.diagnostic.get_next or vim.diagnostic.get_prev
 	severity = severity and vim.diagnostic.severity[severity] or nil
 	return function()
@@ -42,10 +42,10 @@ end
 
 local map = vim.keymap.set
 
-map("n", "]e", gotod(true, vim.diagnostic.severity[1]), { desc = "Next Error" })
-map("n", "[e", gotod(false, vim.diagnostic.severity[1]), { desc = "Prev Error" })
-map("n", "]w", gotod(true, vim.diagnostic.severity[2]), { desc = "Next Warning" })
-map("n", "[w", gotod(false, vim.diagnostic.severity[2]), { desc = "Prev Warning" })
+map("n", "]e", goto_diagnostic(true, vim.diagnostic.severity[1]), { desc = "Next Error" })
+map("n", "[e", goto_diagnostic(false, vim.diagnostic.severity[1]), { desc = "Prev Error" })
+map("n", "]w", goto_diagnostic(true, vim.diagnostic.severity[2]), { desc = "Next Warning" })
+map("n", "[w", goto_diagnostic(false, vim.diagnostic.severity[2]), { desc = "Prev Warning" })
 
 map("n", "<leader>cd", function() vim.diagnostic.open_float() end, { desc = "Line diagnostic" })
 

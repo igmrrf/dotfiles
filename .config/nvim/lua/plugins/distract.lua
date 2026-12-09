@@ -1,3 +1,72 @@
+local function frame_range(last_frame)
+	local frames = {}
+	for i = 0, last_frame do
+		frames[#frames + 1] = i
+	end
+	return frames
+end
+
+local function make_gif_cat_asset(spec)
+	local frames = frame_range(spec.last_frame)
+	return {
+		name = spec.name,
+		asset_type = "sprite",
+		spritesheet = {
+			path = spec.path,
+			frame_width = spec.frame_width,
+			frame_height = spec.frame_height,
+		},
+		initial_state = "idle",
+		states = {
+			idle = {
+				animation = { frames = { 0 }, fps = 1.0, loop_anim = true },
+				physics = { target_vx = 0.0, wrap_mode = "clamp" },
+				transitions = {
+					on_event = { typing = "run", moving = "walk" },
+				},
+			},
+			walk = {
+				animation = { frames = frames, fps = spec.walk_fps, loop_anim = true },
+				physics = { target_vx = spec.walk_vx, wrap_mode = "bounce" },
+				transitions = {
+					on_event = { typing = "run", idle = "idle" },
+					timeout_ms = 4000,
+					on_timeout = "idle",
+				},
+			},
+			run = {
+				animation = { frames = frames, fps = spec.run_fps, loop_anim = true },
+				physics = { target_vx = spec.run_vx, wrap_mode = "bounce" },
+				transitions = {
+					timeout_ms = 1500,
+					on_timeout = "walk",
+					on_event = { idle = "idle" },
+				},
+			},
+		},
+	}
+end
+
+---@param name string
+---@param opts? { y?: integer, row_offset?: integer, col_ratio?: number, z?: integer, render?: table }
+local function spawn_entity(name, opts)
+	opts = opts or {}
+	return function()
+		local distract = require("distract")
+		if opts.render then
+			distract.set_render(opts.render)
+		end
+		if not distract.is_running() then
+			distract.start()
+		end
+		local y = opts.y or math.max(0, vim.o.lines - (opts.row_offset or 4))
+		local x = math.floor(vim.o.columns * (opts.col_ratio or 0.1))
+		distract.spawn(name, { x = x, y = y, z = opts.z or -4 })
+	end
+end
+
+local RENDER_3D = { mode = "3d", voxel_max_width = 16, voxel_depth = 4, yaw_degrees = 22.0 }
+
 return {
 	"igmrrf/distract.nvim",
 	-- Lazy load on command invocation or keys
@@ -16,7 +85,6 @@ return {
 	config = function(_, opts)
 		require("distract").setup(opts)
 	end,
-    --stylua: ignore
 	opts = {
 		backend = "overlay",
 		fps = 30,
@@ -34,184 +102,38 @@ return {
 			yaw_degrees = 22.0,
 		},
 		assets = {
-			gif_cat = {
+			gif_cat = make_gif_cat_asset({
 				name = "gif_cat",
-				asset_type = "sprite",
-				spritesheet = {
-					path = "~/Desktop/tmp/distract.nvim/assets/cat_walking_1.gif",
-					frame_width = 20,
-					frame_height = 15,
-				},
-				initial_state = "idle",
-				states = {
-					idle = {
-						animation = { frames = { 0 }, fps = 1.0, loop_anim = true },
-						physics = { target_vx = 0.0, wrap_mode = "clamp" },
-						transitions = {
-							on_event = { typing = "run", moving = "walk" },
-						},
-					},
-					walk = {
-						animation = {
-							frames = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 },
-							fps = 6.0,
-							loop_anim = true,
-						},
-						physics = { target_vx = 0.5, wrap_mode = "bounce" },
-						transitions = {
-							on_event = { typing = "run", idle = "idle" },
-							timeout_ms = 4000,
-							on_timeout = "idle",
-						},
-					},
-					run = {
-						animation = {
-							frames = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 },
-							fps = 12.0,
-							loop_anim = true,
-						},
-						physics = { target_vx = 1.1, wrap_mode = "bounce" },
-						transitions = {
-							timeout_ms = 1500,
-							on_timeout = "walk",
-							on_event = { idle = "idle" },
-						},
-					},
-				},
-			},
-			gif_cat_2 = {
+				path = "~/Desktop/tmp/distract.nvim/assets/cat_walking_1.gif",
+				frame_width = 20,
+				frame_height = 15,
+				last_frame = 14,
+				walk_fps = 6.0,
+				walk_vx = 0.5,
+				run_fps = 12.0,
+				run_vx = 1.1,
+			}),
+			gif_cat_2 = make_gif_cat_asset({
 				name = "gif_cat_2",
-				asset_type = "sprite",
-				spritesheet = {
-					path = "~/Desktop/tmp/distract.nvim/assets/cat_walking_2.gif",
-					frame_width = 24,
-					frame_height = 14,
-				},
-				initial_state = "idle",
-				states = {
-					idle = {
-						animation = { frames = { 0 }, fps = 1.0, loop_anim = true },
-						physics = { target_vx = 0.0, wrap_mode = "clamp" },
-						transitions = {
-							on_event = { typing = "run", moving = "walk" },
-						},
-					},
-					walk = {
-						animation = {
-							frames = {
-								0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-								16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-							},
-							fps = 8.0,
-							loop_anim = true,
-						},
-						physics = { target_vx = 0.6, wrap_mode = "bounce" },
-						transitions = {
-							on_event = { typing = "run", idle = "idle" },
-							timeout_ms = 4000,
-							on_timeout = "idle",
-						},
-					},
-					run = {
-						animation = {
-							frames = {
-								0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
-								16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
-							},
-							fps = 16.0,
-							loop_anim = true,
-						},
-						physics = { target_vx = 1.2, wrap_mode = "bounce" },
-						transitions = {
-							timeout_ms = 1500,
-							on_timeout = "walk",
-							on_event = { idle = "idle" },
-						},
-					},
-				},
-			},
+				path = "~/Desktop/tmp/distract.nvim/assets/cat_walking_2.gif",
+				frame_width = 24,
+				frame_height = 14,
+				last_frame = 31,
+				walk_fps = 8.0,
+				walk_vx = 0.6,
+				run_fps = 16.0,
+				run_vx = 1.2,
+			}),
 		},
 	},
 	-- Keymaps managed directly by pack.nvim
 	keys = {
-		{
-			"<leader>Dc",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("cat", { x = column_coordinate, y = row_coordinate, z = -4 })
-			end,
-			desc = "Distract: Spawn Cat (Compact Floor)",
-		},
-		{
-			"<leader>Dr",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("crab", { x = column_coordinate, y = row_coordinate, z = -4 })
-			end,
-			desc = "Distract: Spawn Crab (Compact Floor)",
-		},
-		{
-			"<leader>Ds",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = 2
-				local column_coordinate = math.floor(vim.o.columns * 0.8)
-				distract.spawn("sun", { x = column_coordinate, y = row_coordinate, z = -4 })
-			end,
-			desc = "Distract: Spawn Sun (Compact Sky)",
-		},
-		{
-			"<leader>Dg",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("gif_cat", { x = column_coordinate, y = row_coordinate, z = -3 })
-			end,
-			desc = "Distract: Spawn GIF Cat 1 (Compact Floor)",
-		},
-		{
-			"<leader>DG",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("gif_cat_2", { x = column_coordinate, y = row_coordinate, z = -3 })
-			end,
-			desc = "Distract: Spawn GIF Cat 2 (Compact Floor)",
-		},
-		{
-			"<leader>DW",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("cat_walking", { x = column_coordinate, y = row_coordinate, z = -4 })
-			end,
-			desc = "Distract: Spawn Cat Walking (Compact Floor)",
-		},
+		{ "<leader>Dc", spawn_entity("cat"), desc = "Distract: Spawn Cat (Compact Floor)" },
+		{ "<leader>Dr", spawn_entity("crab"), desc = "Distract: Spawn Crab (Compact Floor)" },
+		{ "<leader>Ds", spawn_entity("sun", { y = 2, col_ratio = 0.8 }), desc = "Distract: Spawn Sun (Compact Sky)" },
+		{ "<leader>Dg", spawn_entity("gif_cat", { z = -3 }), desc = "Distract: Spawn GIF Cat 1 (Compact Floor)" },
+		{ "<leader>DG", spawn_entity("gif_cat_2", { z = -3 }), desc = "Distract: Spawn GIF Cat 2 (Compact Floor)" },
+		{ "<leader>DW", spawn_entity("cat_walking"), desc = "Distract: Spawn Cat Walking (Compact Floor)" },
 		{
 			"<leader>D3",
 			function()
@@ -228,69 +150,19 @@ return {
 		},
 		{
 			"<leader>D3s",
-			function()
-				local distract = require("distract")
-				distract.set_render({ mode = "3d", voxel_max_width = 16, voxel_depth = 4, yaw_degrees = 22.0 })
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("cat", { x = column_coordinate, y = row_coordinate, z = -4 })
-			end,
+			spawn_entity("cat", { render = RENDER_3D }),
 			desc = "Distract: Render 3D Sprite (Compact)",
 		},
-		{
-			"<leader>Dk",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("gudong", { x = column_coordinate, y = row_coordinate, z = -5 })
-			end,
-			desc = "Distract: Spawn Gudong (Compact Codex Pet)",
-		},
-		{
-			"<leader>Dki",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("iris", { x = column_coordinate, y = row_coordinate, z = -5 })
-			end,
-			desc = "Distract: Spawn Iris (Compact Codex Pet)",
-		},
+		{ "<leader>Dk", spawn_entity("gudong", { z = -5 }), desc = "Distract: Spawn Gudong (Compact Codex Pet)" },
+		{ "<leader>Dki", spawn_entity("iris", { z = -5 }), desc = "Distract: Spawn Iris (Compact Codex Pet)" },
 		{
 			"<leader>Dkm",
-			function()
-				local distract = require("distract")
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 10)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("minty", { x = column_coordinate, y = row_coordinate, z = -5 })
-			end,
+			spawn_entity("minty", { row_offset = 10, z = -5 }),
 			desc = "Distract: Spawn Minty (Compact Codex Pet)",
 		},
 		{
 			"<leader>D3k",
-			function()
-				local distract = require("distract")
-				distract.set_render({ mode = "3d", voxel_max_width = 16, voxel_depth = 4, yaw_degrees = 22.0 })
-				if not distract.is_running() then
-					distract.start()
-				end
-				local row_coordinate = math.max(0, vim.o.lines - 4)
-				local column_coordinate = math.floor(vim.o.columns * 0.1)
-				distract.spawn("gudong", { x = column_coordinate, y = row_coordinate, z = -5 })
-			end,
+			spawn_entity("gudong", { z = -5, render = RENDER_3D }),
 			desc = "Distract: Render 3D Gudong (Compact Codex Pet)",
 		},
 		{ "<leader>Dj", "<cmd>DistractAction jump cat<cr>", desc = "Distract: Cat Jump" },

@@ -43,19 +43,7 @@ end, { desc = "Show capabilities of all active LSPs in a scratch buffer" })
 
 -- Enable/Disable Buffer Format
 vim.api.nvim_create_user_command("ToggleBuffFormat", function()
-	local buf = vim.api.nvim_get_current_buf()
-	local enabled = vim.b[buf].disable_autoformat or nil
-	if enabled then
-		vim.b[buf].disable_autoformat = false
-		vim.notify("Formatting Enabled for Buffer!", vim.log.levels.INFO, {
-			title = "Toggle Format",
-		})
-	else
-		vim.b[buf].disable_autoformat = true
-		vim.notify("Formatting disabled for Buffer!", vim.log.levels.INFO, {
-			title = "Toggle Format",
-		})
-	end
+	require("utils").toggle_autoformat(vim.api.nvim_get_current_buf())
 end, {
 	desc = "Toggle autoformat-on-save",
 })
@@ -129,19 +117,7 @@ end, {
 
 -- Enable/Disable Global Format
 vim.api.nvim_create_user_command("ToggleFormat", function()
-	local enabled = vim.g.disable_autoformat or nil
-	if enabled then
-		vim.g.disable_autoformat = false
-
-		vim.notify("Enabled Formatting Globally!", vim.log.levels.INFO, {
-			title = "Toggle Format",
-		})
-	else
-		vim.g.disable_autoformat = true
-		vim.notify("Disabled Formatting Globally!", vim.log.levels.INFO, {
-			title = "Toggle Format",
-		})
-	end
+	require("utils").toggle_autoformat()
 end, {
 	desc = "Toggle autoformat-on-save",
 })

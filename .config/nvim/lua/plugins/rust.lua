@@ -86,13 +86,7 @@ return {
 		-- shells out to brew+rustup. codelldb + bacon still come from mason
 		-- (mason-tool-installer runs on startup). Run once per machine.
 		vim.api.nvim_create_user_command("RustBootstrap", function()
-			local script = table.concat({
-				"set -e", -- Exit script immediately on any error
-				'echo "== Rust toolchain bootstrap =="',
-				"if ! command -v brew >/dev/null 2>&1; then",
-				'  echo "ERROR: Homebrew not found. Install it first: https://brew.sh"',
-				"  exit 1",
-				"fi",
+			require("utils").brew_bootstrap("Rust toolchain bootstrap", {
 				'if ! command -v rustup >/dev/null 2>&1 && [ ! -x "$(brew --prefix rustup)/bin/rustup" ]; then',
 				'  echo "-- installing rustup via brew"',
 				"  brew install rustup",
@@ -104,15 +98,7 @@ return {
 				"rustup component add rust-analyzer rust-src clippy rustfmt",
 				"echo",
 				'echo "Done. codelldb/bacon install via :Mason. Restart shell/nvim so PATH picks up the rustup proxies."',
-			}, "\n")
-
-			-- Open a new window at the bottom
-			vim.cmd("botright 18split | enew")
-			vim.bo.bufhidden = "wipe"
-
-			-- termopen is the idiomatic way to spawn a terminal in the current buffer
-			vim.fn.jobstart({ "sh", "-lc", script }, { term = true })
-			vim.cmd("startinsert")
+			})
 		end, { desc = "Bootstrap Rust toolchain (rustup + components) via brew" })
 	end,
 }

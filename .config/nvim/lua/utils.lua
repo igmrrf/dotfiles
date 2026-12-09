@@ -31,86 +31,63 @@ M.exclude_finds = {
 }
 
 -- =====================================================================
--- Lazy Load Helper for vim.pack
+-- Autoformat state helpers (shared by usercmds.lua and snacks.lua)
 -- =====================================================================
-M.lazy_load_ft = function(plugin_name, filetypes, setup_fn)
-	vim.api.nvim_create_autocmd("FileType", {
-		pattern = filetypes,
-		callback = function()
-			vim.cmd.packadd(plugin_name)
-			if setup_fn then
-				setup_fn()
-			end
-		end,
-		once = true,
-	})
+---@param buf? integer Buffer handle; nil means global autoformat state
+---@return boolean
+function M.is_autoformat_enabled(buf)
+	if buf ~= nil then
+		return not vim.b[buf].disable_autoformat
+	end
+	return not vim.g.disable_autoformat
 end
 
--- =====================================================================
--- Lazy Load Helper for vim.pack
--- =====================================================================
-M.lazy_load_event = function(plugin_name, events, setup_fn)
-	vim.api.nvim_create_autocmd(events, {
-		callback = function()
-			vim.cmd.packadd(plugin_name)
-			if setup_fn then
-				setup_fn()
-			end
-		end,
-		once = true,
-	})
-end
-
--- =====================================================================
--- Map plugin keys helper for vim.pack
--- =====================================================================
-M.map_plugin_keys = function(keys)
-	for _, k in ipairs(keys) do
-		local mode = k.mode or "n"
-
-		local opts = {}
-		for key, value in pairs(k) do
-			if type(key) == "string" and key ~= "mode" then
-				opts[key] = value
-			end
-		end
-
-		vim.keymap.set(mode, k[1], k[2], opts)
+---@param enabled boolean
+---@param buf? integer Buffer handle; nil means global autoformat state
+function M.set_autoformat(enabled, buf)
+	if buf ~= nil then
+		vim.b[buf].disable_autoformat = not enabled
+	else
+		vim.g.disable_autoformat = not enabled
 	end
 end
 
--- =====================================================================
--- Build Hook Helper for vim.pack
--- =====================================================================
-M.run_plugin_cmd = function(name, build_cmd, vim_cmd, msg)
-	vim.api.nvim_create_autocmd("PackChanged", {
-		callback = function(ev)
-			local ev_name, kind = ev.data.spec.name, ev.data.kind
-			if ev_name == name then
-				if msg then
-					vim.notify(msg, vim.log.levels.INFO)
-				end
-				if not ev.data.active then
-					vim.cmd.packadd(name)
-				end
-				if build_cmd then
-					vim.system(build_cmd, { cwd = ev.data.path }, function(out)
-						if out.code ~= 0 then
-							vim.schedule(function()
-								vim.notify("Build failed for " .. name .. ":\n" .. out.stderr, vim.log.levels.ERROR)
-							end)
-						end
-					end)
-				end
+---@param buf? integer Buffer handle; nil means global autoformat state
+---@param opts? { notify?: boolean }
+---@return boolean enabled New autoformat state
+function M.toggle_autoformat(buf, opts)
+	local enabled = not M.is_autoformat_enabled(buf)
+	M.set_autoformat(enabled, buf)
+	if not opts or opts.notify ~= false then
+		local scope = buf ~= nil and "for Buffer" or "Globally"
+		local verb = enabled and "Enabled" or "Disabled"
+		vim.notify(string.format("Formatting %s %s!", verb, scope), vim.log.levels.INFO, {
+			title = "Toggle Format",
+		})
+	end
+	return enabled
+end
 
-				if vim_cmd then
-					vim.schedule(function()
-						vim.cmd(vim_cmd)
-					end)
-				end
-			end
-		end,
-	})
+-- =====================================================================
+-- Homebrew toolchain bootstrap runner (shared by rust.lua and kotlin.lua)
+-- =====================================================================
+---@param title string Heading printed at the top of the bootstrap terminal
+---@param body_lines string[] Shell commands executed after verifying Homebrew exists
+function M.brew_bootstrap(title, body_lines)
+	local lines = {
+		"set -e",
+		string.format('echo "== %s =="', title),
+		"if ! command -v brew >/dev/null 2>&1; then",
+		'  echo "ERROR: Homebrew not found. Install it first: https://brew.sh"',
+		"  exit 1",
+		"fi",
+	}
+	vim.list_extend(lines, body_lines)
+
+	vim.cmd("botright 18split | enew")
+	vim.bo.bufhidden = "wipe"
+	vim.fn.jobstart({ "sh", "-lc", table.concat(lines, "\n") }, { term = true })
+	vim.cmd("startinsert")
 end
 
 return M
